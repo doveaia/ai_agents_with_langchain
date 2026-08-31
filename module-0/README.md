@@ -134,6 +134,34 @@ GOOGLE_API_KEY=AIza...
 
 > ⚠️ Cette clé est un secret au même titre qu'un mot de passe : uniquement dans le `.env`, jamais dans le code ni dans git. Vous pouvez la révoquer/régénérer à tout moment depuis AI Studio.
 
+#### Vérifier que votre projet est bien en free tier
+
+Dans AI Studio, la page **Projects** du dashboard montre le **Billing Tier** de chaque projet. C'est lui qui détermine si vos appels API sont gratuits ou facturés :
+
+![Dashboard AI Studio — Billing Tier par projet](../assets/google-ai-studio-dashboard.png)
+
+Ici, deux situations :
+
+- **« Free tier »** (projet *Doveaia Prod*) : aucun compte de facturation lié — les appels Gemini sont gratuits, dans les limites de requêtes/minute du free tier. C'est ce que vous voulez pour le cours.
+- **« Tier 1 · Prepay »** (projet *Doveaia Labs*) : un compte de facturation est lié — les appels sont facturés (ou bloqués « No credits »). Cela arrive facilement si vous avez un jour cliqué « Set up billing » ou lié le projet à un compte Google Cloud existant.
+
+#### Repasser un projet en free tier
+
+Si votre projet est passé en Tier 1 sans que vous le vouliez, il faut **délier le compte de facturation** dans la console Google Cloud :
+
+1. Ouvrir **https://console.cloud.google.com/billing** — l'onglet *Your billing accounts* liste vos comptes de facturation :
+
+![Console Google Cloud — comptes de facturation](../assets/ai-studio-free-tier-1.png)
+
+2. Cliquer sur le compte de facturation concerné, puis dans le menu de gauche : **Billing management → Account management**
+3. Dans le tableau *Projects linked to this billing account*, cliquer sur le menu **⋮** (Actions) du projet, puis **Disable billing** :
+
+![Account management — Disable billing sur le projet](../assets/ai-studio-free-tier-2.png)
+
+4. De retour dans AI Studio, la page Projects doit maintenant afficher **Free tier** pour ce projet (rechargez la page).
+
+> 💡 Deux points à connaître sur le free tier : les limites sont exprimées en **requêtes par minute/jour** (suffisantes pour le cours — en cas d'erreur 429, attendez quelques secondes), et Google peut utiliser les données envoyées en free tier pour améliorer ses modèles — n'y mettez pas de données sensibles (le tier payant, lui, exclut cet usage).
+
 **Quel fournisseur pour le cours ?** Tous les exemples du cours utilisent **Gemini via `langchain-google-genai`** — le free tier suffit de bout en bout (chat + embeddings). Le code LangChain étant agnostique, remplacer `ChatGoogleGenerativeAI` par `ChatAnthropic` (ou autre) fonctionne à l'identique si vous préférez un autre fournisseur.
 
 ## ✏️ Exercices
