@@ -19,8 +19,9 @@ Au module 1, chaque script construisait ses messages à la main et appelait `.in
 |--------|-------------------|
 | `chain_basics.py` | La chaîne minimale : prompt → modèle → parseur |
 | `structured_output.py` | Sortie Pydantic : du texte libre à un objet Python typé |
-| `streaming.py` | Afficher la réponse token par token (à écrire, exercice 1) |
-| `chat_lcel.py` | Le `chat.py` du module 1 réécrit en LCEL, avec historique (exercice 2) |
+| `streaming.py` | Afficher la réponse token par token |
+| `langchain_exp_lang.py` | Les 3 façons d'appeler une même chaîne : `invoke`, `stream`, `batch` |
+| `chat_lcel.py` | Le `chat.py` du module 1 réécrit en LCEL, avec historique (à écrire, exercice 1) |
 | `chains.py` | Le livrable : 3 chaînes réutilisables (chat, traduction, extraction) |
 
 ## 📖 Contenu
@@ -116,7 +117,7 @@ Points clés :
 
 - Le flux est toujours le même : `dict → ChatPromptValue → AIMessage → str`. Chaque maillon transforme, le suivant consomme
 - `StrOutputParser` ne fait qu'une chose : extraire le texte de l'`AIMessage`. Sans lui, `chain.invoke()` renverrait un `AIMessage` (et il faudrait faire `.text`)
-- La chaîne est elle-même un `Runnable` : elle expose **exactement la même interface** que le `llm` du module 1 — `.invoke()`, mais aussi `.batch()` (plusieurs entrées d'un coup) et `.stream()` (section 6)
+- La chaîne est elle-même un `Runnable` : elle expose **exactement la même interface** que le `llm` du module 1 — `.invoke()`, mais aussi `.stream()` (section 6) et `.batch()` (section 7)
 - Une chaîne peut donc être branchée dans une autre chaîne. C'est ce qui rendra le RAG lisible en une expression au module 4
 
 ### 5. Sorties structurées — `structured_output.py`
@@ -176,9 +177,49 @@ Points clés :
 - Aucune autre modification : c'est la **même chaîne** que la section 4, on change juste la méthode d'appel — bénéfice direct de l'interface `Runnable` commune
 - Parce que la chaîne se termine par `StrOutputParser`, chaque `chunk` est une `str` prête à afficher. Sans le parseur, vous recevriez des `AIMessageChunk` (et il faudrait `chunk.text`)
 - `end=""` évite le retour à la ligne entre les morceaux, `flush=True` force l'affichage immédiat au lieu de bufferiser
-- Le rendu Markdown de rich ne s'accommode pas du texte partiel : pour du streaming *et* du Markdown, accumulez le texte et rafraîchissez un `rich.live.Live` (bonus, exercice 5)
+- Le rendu Markdown de rich ne s'accommode pas du texte partiel : pour du streaming *et* du Markdown, accumulez le texte et rafraîchissez un `rich.live.Live` (bonus, exercice 4)
 
-### 7. Le chat avec historique, version LCEL — `chat_lcel.py`
+### 7. Une chaîne, trois appels : `invoke`, `stream`, `batch` — `langchain_exp_lang.py`
+
+Tout `Runnable` expose les mêmes méthodes d'appel. Le script les enchaîne sur la chaîne de la section 4, avec un en-tête `console.rule()` pour séparer chaque bloc à l'écran :
+
+```python
+# langchain_exp_lang.py
+console = Console()
+
+# 1. invoke : on attend la réponse complète
+console.rule("[bold cyan]1 - invoke : réponse complète")
+response = chain.invoke({"domain": "IA", "question": "Dit bonjour"})
+console.print(Markdown(response))
+
+# 2. stream : la réponse arrive morceau par morceau
+console.rule("[bold cyan]2 - stream : réponse morceau par morceau")
+for chunk in chain.stream({"domain": "IA", "question": "Dit bonjour"}):
+    print(chunk, end="", flush=True)
+console.print()
+
+# 3. batch : une liste d'entrées → une liste de réponses, dans le même ordre
+console.rule("[bold cyan]3 - batch : plusieurs questions d'un coup")
+responses = chain.batch([
+    {"domain": "langues", "question": "Dit bonjour en anglais"},
+    {"domain": "langues", "question": "Dit bonjour"},
+])
+console.print(Markdown(responses[0]))
+console.print(Markdown(responses[1]))
+```
+
+```bash
+uv run langchain_exp_lang.py
+```
+
+Points clés :
+
+- `.batch()` prend une **liste** de dicts, un par appel, et renvoie une liste de réponses de même longueur et dans le même ordre. Passer deux dicts séparés par une virgule est une erreur classique : le second serait pris pour le paramètre `config`
+- Les appels d'un `batch` sont lancés en parallèle par LangChain : c'est la méthode à utiliser pour traiter un lot de textes (exercice 2)
+- `console.rule("titre")` trace une ligne horizontale titrée. Une seule instance de `Console()` suffit pour tout le script
+- `Markdown()` a besoin du texte complet : il convient à `invoke` et `batch`, pas aux chunks du `stream`, d'où le `print` brut dans la boucle
+
+### 8. Le chat avec historique, version LCEL — `chat_lcel.py`
 
 Le module 1 l'a établi : le LLM est **sans mémoire**, et c'est la liste de messages qu'on lui renvoie à chaque tour qui *est* la conversation. Comment garder ça dans un template, dont les trous sont des chaînes de caractères ? Avec `MessagesPlaceholder` : un trou qui accepte une **liste de messages**.
 
@@ -220,26 +261,12 @@ Points clés :
 
 > 🔭 Au module 6, le **checkpointer LangGraph** automatisera cette gestion (persistance comprise) — mais le principe restera exactement celui-ci.
 
-### 8. Développer sans brûler son quota
-
-Le réflexe du `hello_dev.py` du module 1 s'applique tel quel aux chaînes : `FakeListChatModel` s'insère dans un `|` comme n'importe quel modèle.
-
-```python
-from langchain_core.language_models import FakeListChatModel
-
-llm = FakeListChatModel(responses=["Réponse bidon 1", "Réponse bidon 2"])
-chain = prompt | llm | StrOutputParser()   # aucune clé, aucun appel réseau
-```
-
-Utile pour mettre au point la plomberie d'une chaîne (variables du template, format d'entrée, enchaînements) avant de brancher Gemini. On s'en resservira dans les tests pytest du module 7.
-
 ## ✏️ Exercices
 
-1. Écrire `streaming.py` : la chaîne de `chain_basics.py`, appelée avec `.stream()`
-2. Écrire `chat_lcel.py` : le `chat.py` du module 1 réécrit en prompt template + LCEL + streaming, avec les commandes `/history` et `/reset`
-3. Créer une chaîne de traduction : `{texte, langue_cible}` → traduction. Vérifier avec `.batch()` qu'elle traduit une liste de textes d'un seul appel
-4. Enrichir le schéma de `structured_output.py` : ajouter un champ `priority: Literal["basse", "normale", "haute"]` et une `list[str]` des actions demandées
-5. Bonus : streamer *et* rendre le Markdown, en accumulant les chunks dans un `rich.live.Live`
+1. Écrire `chat_lcel.py` : le `chat.py` du module 1 réécrit en prompt template + LCEL + streaming, avec les commandes `/history` et `/reset`
+2. Créer une chaîne de traduction : `{texte, langue_cible}` → traduction. Vérifier avec `.batch()` qu'elle traduit une liste de textes d'un seul appel
+3. Enrichir le schéma de `structured_output.py` : ajouter un champ `priority: Literal["basse", "normale", "haute"]` et une `list[str]` des actions demandées
+4. Bonus : streamer *et* rendre le Markdown, en accumulant les chunks dans un `rich.live.Live`
 
 ## 📦 Livrable (brique du projet)
 

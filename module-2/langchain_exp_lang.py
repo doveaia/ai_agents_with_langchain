@@ -13,14 +13,13 @@ prompt =  ChatPromptTemplate.from_messages([
 
 chain = prompt | llm | StrOutputParser()
 
-console = Console()
-# 1- lecl => invoke
+console = Console() 
+# 1- lecl => invoke et la version asynchrone ainvoke
 console.rule("[bold cyan]1 - invoke : réponse complète")
-console.print(Markdown(response))
 response = chain.invoke({"domain": "IA", "question": "Dit bonjour"})
 console.print(Markdown(response))
 
-# 2- lecl => stream
+# 2- lecl => stream et la version asynchrone astream
 console.rule("[bold cyan]2 - stream : réponse morceau par morceau")
 for chunk in chain.stream({"domain": "IA", "question": "Dit bonjour"}):
     print(chunk, end="",flush=True)
@@ -36,5 +35,3 @@ console.rule("[dim]réponse 1", align="left")
 console.print(Markdown(responses[0]))
 console.rule("[dim]réponse 2", align="left")
 console.print(Markdown(responses[1]))
-
-# 4 - lecl => 
